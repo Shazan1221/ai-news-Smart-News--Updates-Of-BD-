@@ -1,0 +1,216 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3cb3332e-089c-4296-aa3b-7e0881e404a8",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://newsdata.io/api/1/news?apikey=pub_340ec0529b64443e8b509c7b8f296b67&language=en&category=technology",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d7dd771b-9a88-438e-879f-34bad6854fd9",
+      "name": "Fetch News"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.first().json.results || [];\nconst headlines = articles.slice(0, 5).map(a => ({\n  title: a.title,\n  description: a.description || \"No description\",\n  link: a.link\n}));\nreturn [{ json: { headlines } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "32858e69-65ee-4d65-ba7b-5906c113da6d",
+      "name": "Extract Headlines"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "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"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        0
+      ],
+      "id": "de82975f-0ee6-4837-90a2-b7ab1005954e",
+      "name": "Summarize with Claude"
+    },
+    {
+      "parameters": {
+        "jsCode": "const summary = $input.first().json.content[0].text;\nreturn [{ json: { summary } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        0
+      ],
+      "id": "f1e098f4-1630-4e61-a5e0-f4948735616b",
+      "name": "Get Summary Text"
+    },
+    {
+      "parameters": {
+        "chatId": "5316977824",
+        "text": "={{ $json.summary }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        0
+      ],
+      "id": "3dc89bb1-dc9c-4cc2-be78-73cf5658389a",
+      "name": "Send a text message",
+      "webhookId": "5627f089-ac9b-4486-bb7a-7dd4d404a985",
+      "credentials": {
+        "telegramApi": {
+          "id": "vxhrkVlXc2q10tKN",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const headlines = $input.first().json.headlines;\n\nconst headlineText = headlines\n  .map(h => `- ${h.title}: ${h.description}`)\n  .join('\\n');\n\nconst body = {\n  model: \"claude-haiku-4-5-20251001\",\n  max_tokens: 1024,\n  messages: [\n    {\n      role: \"user\",\n      content: `Here are today's top tech headlines. Write a short friendly morning digest with 5 bullet points under 300 words:\\n\\n${headlineText}`\n    }\n  ]\n};\n\nreturn [{ json: { body } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ],
+      "id": "b6f36f71-ca94-4c6c-9c6a-64d8e57df1bf",
+      "name": "Build Claude Prompt"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch News": {
+      "main": [
+        [
+          {
+            "node": "Extract Headlines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Headlines": {
+      "main": [
+        [
+          {
+            "node": "Build Claude Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize with Claude": {
+      "main": [
+        [
+          {
+            "node": "Get Summary Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Summary Text": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Claude Prompt": {
+      "main": [
+        [
+          {
+            "node": "Summarize with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4b1af0ba-ab9c-4776-a1d4-f029154b4f8b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3951840f892b02d2cd52c283598ac2a839208b8c390a40b8c15d631a4f492cb9"
+  },
+  "id": "OjpuFmbzUAi1uJv0",
+  "tags": []
+}
